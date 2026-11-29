@@ -1,0 +1,16 @@
+# Credentials and local configuration
+.env
+.env.*
+!.env.example
+
+# Real documents, generated replies, and delivery state
+/data/
+/var/
+/output/
+/logs/
+
+# Local agent state and scratch
+/.hermes/
+/.claude/
+/scratch/
+.DS_Store
