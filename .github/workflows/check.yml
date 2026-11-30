@@ -24,6 +24,7 @@ jobs:
           sh setup-ocr.sh
           python -m pip install -r requirements.txt
           python -m unittest -v
+          python benchmark/check_corpus.py self-test
       - name: Semgrep CE (local rules; no upload)
         env:
           BASE: ${{ github.event.pull_request.base.sha }}

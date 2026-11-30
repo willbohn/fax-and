@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parent
 MOCK = '机は4列に並べられます。\n12台を3台ずつに分けるので、12 ÷ 3 = 4 です。'
 
 
-def extract(path: Path) -> str:
+def extract(path: Path, *, form_layout: bool = False) -> str:
     if not path.is_file():
         raise ValueError('Expected a regular PNG file.')
     with path.open('rb') as src:
@@ -33,7 +33,7 @@ def extract(path: Path) -> str:
     except (Image.DecompressionBombError, OSError, SyntaxError):
         raise ValueError('Unreadable PNG; request a clear copy.') from None
     proc = subprocess.run(['tesseract', 'stdin', 'stdout', '--tessdata-dir', str(ROOT / '.tessdata'),
-                           '-l', 'jpn+eng', '--psm', '6', '--dpi', '200'], input=pixels.getvalue(),
+                           '-l', 'jpn+eng', '--psm', '3' if form_layout else '6', '--dpi', '200'], input=pixels.getvalue(),
                           stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=20,
                           env={'PATH': os.defpath, 'OMP_THREAD_LIMIT': '1'})
     if proc.returncode:
@@ -45,14 +45,19 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('png', type=Path)
     parser.add_argument('--out', type=Path, default=Path('output'))
-    parser.add_argument('--live-model', metavar='ID', help='one paid ai& request; approval required')
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--live-model', metavar='ID', help='one paid ai& request; approval required')
+    mode.add_argument('--ocr-only', action='store_true', help='save local OCR for review without generating an answer')
     args = parser.parse_args()
     try:
-        text = extract(args.png)
+        text = extract(args.png, form_layout=args.ocr_only)
         args.out.mkdir(mode=0o700, parents=True, exist_ok=True)
         run = Path(tempfile.mkdtemp(dir=args.out, prefix='run-'))
         (run / 'extracted.txt').write_text(text, encoding='utf-8')
         print(run)
+        if args.ocr_only:
+            print('Local OCR only; compare extracted.txt with the page. No inference or PDF.')
+            return 0
         expected = (ROOT / 'fixtures/question.txt').read_text(encoding='utf-8')
         if text.strip() != expected.strip():
             print('Review required: transcription differs from the synthetic original. No answer.', file=sys.stderr)

@@ -45,7 +45,15 @@ class Prototype(unittest.TestCase):
             self.assertEqual(faxand.main(), 2)
             live.assert_not_called()
 
-    def test_invalid_image(self) -> None:
+    def test_ocr_only_never_answers(self) -> None:
+        with tempfile.TemporaryDirectory() as dest, patch.object(aiand, 'live') as live, patch.object(
+            sys, 'argv', ['faxand', 'fixtures/degraded.png', '--ocr-only', '--out', dest]
+        ):
+            self.assertEqual(faxand.main(), 0)
+            self.assertEqual([p.name for p in Path(dest).glob('run-*/*')], ['extracted.txt'])
+            live.assert_not_called()
+
+    def test_non_png(self) -> None:
         with self.assertRaisesRegex(ValueError, 'Unreadable PNG'):
             faxand.extract(Path('fixtures/question.txt'))
 
