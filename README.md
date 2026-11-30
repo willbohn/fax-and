@@ -80,6 +80,21 @@ ReportLab embeds a subset of the system BIZ UDGothic font ([SIL OFL notice](fixt
 
 **Live mode has not been validated.** Only after account and budget approval, inject `FAXAND_AIAND_KEY` through a secret manager and select `--live-model ID`. Never put a key in a command argument or chat. This makes one text-only chat completion request to ai&, with no redirects or retries, a 25-second deadline and 512 completion-token cap. A timeout does not prove the request was not billed. The test server runs on loopback with a dummy credential; it cannot validate live model availability, cost or quality.
 
+### Check OCR on public Japanese fax forms
+
+Two blank, one-page A4 forms give different layout references. [Urizo’s business fax cover sheet](https://urizo.jp/knowhow/96) puts sender and recipient side by side, followed by an attachment list and reply options. [Yao City’s bulky-waste fax application](https://www.city.yao.osaka.jp/kurashi_tetsuzuki/gomi_recycle/1003102/1003135/1003137.html) mixes checkboxes, a table, measurements and printed fees. These are publisher templates, not copies of anyone’s fax. The repository links to them rather than redistributing them.
+
+After the setup above, download the two blank originals and run the optional local check:
+
+```sh
+mkdir -p scratch/forms
+curl -fLsS https://urizo.jp/sample/fax_cover_sheet_basic.pdf -o scratch/forms/cover.pdf
+curl -fLsS https://www.city.yao.osaka.jp/_res/projects/default_project/_page_/001/003/137/faxmousikomisyo.pdf -o scratch/forms/yao.pdf
+.venv/bin/python check_public_forms.py scratch/forms
+```
+
+The check verifies each PDF’s SHA-256, rasterizes it at 200 dpi and runs the same OCR as the CLI. It looks for four expected strings per form, including `枚数` (page count) on the cover and the printed digits `400` and `800` on the application. It does not send text to ai&, generate a reply, validate field associations, or claim full transcription accuracy. The default suite stays synthetic and does not fetch these forms.
+
 ## Safety and privacy boundaries
 
 Incoming faxes and model output are untrusted content. The initial service is for text answers, not shell commands, repository edits, payments, or other autonomous actions.
