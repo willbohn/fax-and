@@ -67,7 +67,7 @@ def atomic_json(path: Path, value: object) -> None:
 
 
 def run_process(args: list[str], *, timeout: int = 30, input_data: bytes | None = None) -> subprocess.CompletedProcess:
-    env = {"PATH": os.defpath, "OMP_THREAD_LIMIT": "1", "LC_ALL": "C.UTF-8"}
+    env = {"PATH": os.environ.get("PATH", os.defpath), "OMP_THREAD_LIMIT": "1", "LC_ALL": "C.UTF-8"}
     return subprocess.run(args, input=input_data, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                           timeout=timeout, env=env, check=False)
 
@@ -345,6 +345,7 @@ def measure_one(doc: dict, corpus: Path, split: str) -> dict:
     layer = text_layer(path, result["page"])
     layer_raw = layer.encode("utf-8")
     work = corpus / "work"
+    work.mkdir(parents=True, exist_ok=True)
     (work / f"{doc['id']}.text-layer.txt").write_bytes(layer_raw)
     anchors = derive_anchors(layer)
     result["text_layer"] = {
@@ -481,6 +482,8 @@ def stable_measurements(results: dict) -> dict:
 
 
 def command_check(args: argparse.Namespace) -> int:
+    if args.verify_against and args.verify_against.resolve() == args.output.resolve():
+        raise BenchmarkError("Use a separate output file to preserve the verification baseline.")
     documents = load_manifest(args.manifest, require_hashes=True)
     if len(documents) < 50:
         raise BenchmarkError("The public benchmark requires at least 50 pinned documents.")
@@ -514,12 +517,12 @@ def command_check(args: argparse.Namespace) -> int:
     if duplicate_renders:
         raise BenchmarkError(f"Byte-identical rendered pages remain: {duplicate_renders}")
     results = build_results(documents, measured, args.manifest)
-    atomic_json(args.output, results)
     if args.verify_against:
         baseline = json.loads(args.verify_against.read_text(encoding="utf-8"))
         if stable_measurements(baseline) != stable_measurements(results):
             raise BenchmarkError("Offline measurements differ from the baseline beyond timestamps/runtimes.")
         print(f"Offline reproducibility matches {args.verify_against} (timings excluded).")
+    atomic_json(args.output, results)
     eligible = results["eligible_document_count"]
     print(f"Measured {len(measured)} PDFs, {eligible} anchor-eligible. Results: {args.output}")
     for psm in PSMS:
