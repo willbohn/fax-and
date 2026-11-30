@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+## 0.1.0 — Local prototype
+
+- Added OCR-only inspection with automatic layout, tested on 73 blank Japanese fax forms.
+- Added English and Japanese installation and device guides and an original social preview.
+
 ### Added
 
 - Local Japanese PNG-to-PDF CLI with inspectable OCR, a damaged-digit review case, labeled offline sample answers, and an opt-in ai& client tested on loopback.

@@ -1,110 +1,63 @@
 # fax&
 
-**Ask AI by fax. Read the answer on paper.**
+[日本語](README.ja.md) · [OCR results on 73 Japanese fax forms](benchmark/RESULTS.md)
 
-fax& is a personal project for people and businesses in Japan who already work by fax. The goal is to make LLM assistance available through that workflow, without requiring a new app or web interface.
+![A fax machine between a Japanese question page and an A4 reply](docs/social-preview.png)
 
-Both the question and the reply must be human-readable. Legibility matters more than packing information onto a page. There is no machine-only paper encoding, QR-code payload, or information-density experiment in the initial scope.
+**What if you could ask an AI a question without giving the fax machine a software update?** The idea is a conversation on paper. What works today is the middle of that conversation: a Linux CLI reads a Japanese page and writes text you can inspect. For the included question, it also prints a sample answer to PDF. There is no fax number to call.
 
-## Status
+## Try it without a fax machine or an API key
 
-The local CLI reads one synthetic Japanese question page and writes its transcription and an A4 reply. By default the reply is a labeled, fixed example, not model inference. There is no fax service or deployment.
-
-The initial product will use **[ai&](https://aiand.com) as its only LLM provider**. This is an independent project, not an official ai& product. The fax transport service is a separate decision and has not been selected.
-
-## The experience we want
-
-1. A person faxes a printed question or document.
-2. fax& interprets it, asking for a clearer copy when important text is uncertain.
-3. ai& produces an answer.
-4. The person receives a short, legible fax reply.
-
-Early uses could include explaining a document, drafting a response, translation, or answering a general question. The first pilot should handle ordinary printed Japanese text. Handwriting, complex forms, and vertical text need separate evaluation before they are advertised as supported.
-
-### Japanese-first, readable by people
-
-- Japanese input and output are first-class, including mixed kanji, kana, Latin text, and numbers.
-- Start with A4 layouts, monochrome output, embedded Japanese-capable fonts, generous margins, and readable body text.
-- Prefer shorter answers or another clearly numbered page over smaller type.
-- Use visible page numbers and a human-readable conversation reference, not a required barcode.
-- Flag uncertainty in names, dates, amounts, and other consequential fields. Do not silently invent missing text.
-- Print the final answer, not hidden reasoning or transport/debug information.
-
-## Intended flow
-
-The diagram describes the proposed system, not implemented components.
-
-```mermaid
-flowchart LR
-    person["Person using a fax machine"] --> carrier["Fax transport: not selected"]
-    carrier --> service["fax&: validate and interpret"]
-    service --> aiand["ai& API"]
-    aiand --> service
-    service --> document["Readable Japanese PDF"]
-    document --> carrier
-    carrier --> person
-```
-
-Document interpretation may use local OCR and/or a suitable ai& vision model. Model capability and Japanese reading quality must be tested before choosing that route. No other LLM provider or automatic provider fallback is in scope.
-
-ai& documents [Chat Completions](https://docs.aiand.com/api/chat-completions) at `https://api.aiand.com/v1/chat/completions` and a [model catalog](https://docs.aiand.com/api/models/). Model selection must use the capabilities of the chosen ai& model rather than assuming every model can read scanned pages.
-
-## Run the local prototype
-
-From the repository root on Linux, use Python 3.11+, `uv`, curl, Fontconfig, BIZ UDGothic Regular, Tesseract 5 and Poppler utilities. The Ubuntu font package is `fonts-morisawa-bizud-gothic`. Setup downloads Python packages and checksum-verified public OCR data; the default run needs no network or key.
+Download and extract the [source archive](https://github.com/willbohn/fax-and/releases), or clone this repository. Open a terminal in the directory containing `faxand.py`. On Ubuntu 24.04:
 
 ```sh
-uv venv .venv
-uv pip install --python .venv/bin/python -r requirements.txt
+sudo apt-get update
+sudo apt-get install -y python3 python3-venv curl tesseract-ocr fontconfig fonts-morisawa-bizud-gothic poppler-utils
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
 sh setup-ocr.sh
 .venv/bin/python faxand.py fixtures/question.png
-.venv/bin/python -m unittest -v
 ```
 
-Open `extracted.txt` and `answer-mock.pdf` in the run directory printed under `output/`. Each run gets a new private directory. Remove it when no longer needed. Try `.venv/bin/python faxand.py fixtures/degraded.png`: the missing desk count triggers exit 2, with text to inspect but no PDF or inference. Other errors return 1.
+Setup downloads packages and two checksum-verified OCR language files. The last command works offline. Open the printed `output/run-…` directory: `extracted.txt` is the transcription, and `answer-mock.pdf` is a one-page reply labeled **回答例（模擬）** (“sample answer”). Twelve desks, three per row: four rows. This is a fixed answer, not AI inference. Print it on A4 at actual size if you want the paper version.
 
-```mermaid
-flowchart LR
-    PNG --> OCR[Local Tesseract] --> transcript[extracted.txt]
-    transcript --> gate{Matches fixture text?}
-    gate -->|no| review[Stop for review]
-    gate -->|yes, default| mock[Fixed sample answer]
-    gate -->|yes, explicit live model| api[ai& HTTPS: text only]
-    mock --> pdf[Local A4 PDF]
-    api --> pdf
-```
+## Bring a page from your machine
 
-Pillow decodes one bounded PNG; Tesseract reads horizontal Japanese and English. The CLI compares OCR to `fixtures/question.txt` after stripping outer whitespace. This is a known-answer test, **not** a confidence score or support for arbitrary faxes. Even if another scan is readable, it stops if the text differs. Pinned OCR data matters: other language packs can produce different numeric characters. No vision model or input PDF parser is involved.
+Use a **blank public form or synthetic page**, not a customer document. Menu names vary. The handoff is a file, not a phone connection:
 
-ReportLab embeds a subset of the system BIZ UDGothic font ([SIL OFL notice](fixtures/FONT-LICENSE.txt)). Fixtures are synthetic; regenerate them with `.venv/bin/python fixtures/make_pages.py`. Body text stays at 15 points and replies over two pages or with unsupported characters are rejected, not shrunk. Tesseract and its data use Apache 2.0; ReportLab uses BSD and Pillow uses MIT-CMU. No full fonts or language models are vendored.
-
-**Live mode has not been validated.** Only after account and budget approval, inject `FAXAND_AIAND_KEY` through a secret manager and select `--live-model ID`. Never put a key in a command argument or chat. This makes one text-only chat completion request to ai&, with no redirects or retries, a 25-second deadline and 512 completion-token cap. A timeout does not prove the request was not billed. The test server runs on loopback with a dummy credential; it cannot validate live model availability, cost or quality.
-
-### Check OCR on public Japanese fax forms
-
-Two blank, one-page A4 forms give different layout references. [Urizo’s business fax cover sheet](https://urizo.jp/knowhow/96) puts sender and recipient side by side, followed by an attachment list and reply options. [Yao City’s bulky-waste fax application](https://www.city.yao.osaka.jp/kurashi_tetsuzuki/gomi_recycle/1003102/1003135/1003137.html) mixes checkboxes, a table, measurements and printed fees. These are publisher templates, not copies of anyone’s fax. The repository links to them rather than redistributing them.
-
-After the setup above, download the two blank originals and run the optional local check:
+| What your device gives you | What to do |
+|---|---|
+| Paper only | Scan the printed page on a separate scanner, upright, grayscale, around 200 dpi. Save as PNG. No scanner? Use the included fixture. |
+| A multifunction printer with scan-to-file | Use its scan function, not its fax dialer. Save a single PNG to your computer. If it only exports PDF, use the next step. |
+| A PDF exported by a device or received in a digital inbox | Save the blank test PDF locally. Render the page you want: `pdftoppm -f 1 -l 1 -singlefile -r 200 -gray -png FORM.pdf FORM`. This produces `FORM.png`. The CLI does not monitor your inbox. |
 
 ```sh
-mkdir -p scratch/forms
-curl -fLsS https://urizo.jp/sample/fax_cover_sheet_basic.pdf -o scratch/forms/cover.pdf
-curl -fLsS https://www.city.yao.osaka.jp/_res/projects/default_project/_page_/001/003/137/faxmousikomisyo.pdf -o scratch/forms/yao.pdf
-.venv/bin/python check_public_forms.py scratch/forms
+.venv/bin/python faxand.py FORM.png --ocr-only
 ```
 
-The check verifies each PDF’s SHA-256, rasterizes it at 200 dpi and runs the same OCR as the CLI. It looks for four expected strings per form, including `枚数` (page count) on the cover and the printed digits `400` and `800` on the application. It does not send text to ai&, generate a reply, validate field associations, or claim full transcription accuracy. The default suite stays synthetic and does not fetch these forms.
+Open `extracted.txt` beside the original. **This mode produces no answer PDF.** Check digits, names and which label belongs to which box. Use one page of horizontally written Japanese text, at most 4 MiB and 8 megapixels. Handwriting, vertical text and transmitted or low-resolution copies are not validated. Do not use for emergency communications. No mode dials or sends a fax, selects a fax recipient or prints automatically.
 
-## Safety and privacy boundaries
+## Where the data goes
 
-Incoming faxes and model output are untrusted content. The initial service is for text answers, not shell commands, repository edits, payments, or other autonomous actions.
+```mermaid
+flowchart TD
+  png[One local PNG] --> ocr[Local Japanese and English OCR]
+  ocr --> txt[Private run directory: extracted.txt]
+  txt -->|OCR only| inspect[Compare with original and stop]
+  txt -->|Answer mode| gate{Matches synthetic question?}
+  gate -->|No| stop[Stop for review: exit 2]
+  gate -->|Yes: default| sample[Fixed sample text]
+  gate -->|Yes: explicit live model| api[Text only to ai& over HTTPS]
+  sample --> pdf[Local monochrome A4 PDF]
+  api -->|Complete reply| pdf
+```
 
-Caller ID or a printed return number is not authentication. A pilot must use explicitly configured recipients, page/spend limits, and a way to stop sending. A model response must not choose a new recipient, API endpoint, or credential source.
+- **Default:** single-block OCR and an exact fixture comparison apart from outer whitespace. Try `fixtures/degraded.png` instead: the desk count is missing. You get text to review, no PDF, and exit code 2.
+- **`--ocr-only`:** automatic page layout (Tesseract PSM 3). Of 73 blank fax forms tested, 72 had a text layer for scoring. Automatic layout recovered 666 of 844 selected Japanese strings, versus 633 with single-block layout (PSM 6). These were clean digital renders, **not** transmissions or a test of field accuracy. [Methods, source links and reproduction](benchmark/README.md). Only links, hashes, metadata and measurements are distributed, not the third-party forms.
+- **`--live-model ID`:** fixture-gated, opt-in, **not validated live**. Only with an approved account and budget, inject `FAXAND_AIAND_KEY` via a secret manager and select an explicit [ai& model](https://docs.aiand.com/api/models/). The client sends the verified transcript, not the image, to `api.aiand.com`. One request; no redirects, retries or provider fallback; 25-second deadline and 512 completion-token cap. A timeout may still incur a charge. A complete, renderable response yields `answer-aiand.pdf`, labeled `回答（ai&）`. Independent project; ai& is the only product LLM provider.
 
-Real documents, phone numbers, credentials, and delivery logs do not belong in this repository. Any deployment will send content across the fax carrier and ai& boundaries; this project makes no end-to-end encryption or regulatory-compliance claim. See [SECURITY.md](SECURITY.md).
+`--out DIR` changes where run directories are created. Delete them when finished. PDFs embed a Japanese font, keep 15-point body text and stop at two A4 pages instead of shrinking text. Documents and replies never authorize tool use or spending. See [security and privacy](SECURITY.md).
 
-## Working on the project
+## Development
 
-See [AGENTS.md](AGENTS.md) and [CONTRIBUTING.md](CONTRIBUTING.md) for checks and contribution rules.
-
-[MIT license](LICENSE).
+Run `.venv/bin/python -m unittest -v` for offline CLI, rendering and loopback HTTP tests. Regenerate the synthetic fixtures with `.venv/bin/python fixtures/make_pages.py`. The [optional benchmark](benchmark/README.md) fetches publisher documents only on request. [Project guide](AGENTS.md) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE) · [BIZ UDGothic font notice](fixtures/FONT-LICENSE.txt).
