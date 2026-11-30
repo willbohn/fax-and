@@ -4,7 +4,7 @@
 
 Use [GitHub private vulnerability reporting](https://github.com/willbohn/fax-and/security/advisories/new) for suspected security or privacy problems. Do not put real fax documents, credentials, personal information, or exploitable details in a public issue. Prefer a minimal reproduction with synthetic data.
 
-This repository currently contains project documentation, not a deployed service. There is no supported runtime release or service-level response guarantee yet.
+The CLI is a local synthetic-document prototype, not a deployed service. There is no supported runtime release or service-level response guarantee yet.
 
 ## Boundaries for future implementation
 

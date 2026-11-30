@@ -1,0 +1,17 @@
+rules:
+  - id: no-shell-or-eval
+    languages: [python]
+    severity: ERROR
+    message: Keep OCR and model text out of shell and Python evaluators.
+    pattern-either:
+      - pattern: subprocess.$F(..., shell=True, ...)
+      - pattern: os.system(...)
+      - pattern: eval(...)
+      - pattern: exec(...)
+  - id: require-tls-verification
+    languages: [python]
+    severity: ERROR
+    message: Do not disable endpoint certificate verification.
+    pattern-either:
+      - pattern: ssl._create_unverified_context(...)
+      - pattern: $C.verify_mode = ssl.CERT_NONE

@@ -8,7 +8,7 @@ Both the question and the reply must be human-readable. Legibility matters more 
 
 ## Status
 
-This is a **documentation-only project foundation**. There is no runnable fax service, OCR pipeline, model client, or deployment yet. No phone number or paid fax transport has been provisioned.
+The local CLI reads one synthetic Japanese question page and writes its transcription and an A4 reply. By default the reply is a labeled, fixed example, not model inference. There is no fax service or deployment.
 
 The initial product will use **[ai&](https://aiand.com) as its only LLM provider**. This is an independent project, not an official ai& product. The fax transport service is a separate decision and has not been selected.
 
@@ -49,17 +49,51 @@ Document interpretation may use local OCR and/or a suitable ai& vision model. Mo
 
 ai& documents [Chat Completions](https://docs.aiand.com/api/chat-completions) at `https://api.aiand.com/v1/chat/completions` and a [model catalog](https://docs.aiand.com/api/models/). Model selection must use the capabilities of the chosen ai& model rather than assuming every model can read scanned pages.
 
-## First implementation milestone
+## Run the local prototype
 
-Build a local document-to-document prototype before connecting a phone number:
+From the repository root on Linux, use Python 3.11+, `uv`, curl, Fontconfig, BIZ UDGothic Regular, Tesseract 5 and Poppler utilities. The Ubuntu font package is `fonts-morisawa-bizud-gothic`. Setup downloads Python packages and checksum-verified public OCR data; the default run needs no network or key.
 
-- Accept synthetic Japanese document images/PDFs.
-- Produce inspectable extracted text and distinguish uncertain transcription from model-generated answers.
-- Route inference through ai& only, using runtime-injected credentials and an explicit model selection.
-- Render a readable A4 PDF reply with embedded Japanese-capable fonts and bounded pagination.
-- Test clear and degraded inputs, including mixed text/numbers, skew, low contrast, missing strokes, and multi-page ordering.
+```sh
+uv venv .venv
+uv pip install --python .venv/bin/python -r requirements.txt
+sh setup-ocr.sh
+.venv/bin/python faxand.py fixtures/question.png
+.venv/bin/python -m unittest -v
+```
 
-Offline fixtures and mock HTTP responses can test contracts, but they do not prove OCR quality, live ai& inference, or a real fax round trip. Label those results separately. Real fax delivery, webhook handling, retention, duplicate suppression, and send budgets come after that local milestone.
+Open `extracted.txt` and `answer-mock.pdf` in the run directory printed under `output/`. Each run gets a new private directory. Remove it when no longer needed. Try `.venv/bin/python faxand.py fixtures/degraded.png`: the missing desk count triggers exit 2, with text to inspect but no PDF or inference. Other errors return 1.
+
+```mermaid
+flowchart LR
+    PNG --> OCR[Local Tesseract] --> transcript[extracted.txt]
+    transcript --> gate{Matches fixture text?}
+    gate -->|no| review[Stop for review]
+    gate -->|yes, default| mock[Fixed sample answer]
+    gate -->|yes, explicit live model| api[ai& HTTPS: text only]
+    mock --> pdf[Local A4 PDF]
+    api --> pdf
+```
+
+Pillow decodes one bounded PNG; Tesseract reads horizontal Japanese and English. The CLI compares OCR to `fixtures/question.txt` after stripping outer whitespace. This is a known-answer test, **not** a confidence score or support for arbitrary faxes. Even if another scan is readable, it stops if the text differs. Pinned OCR data matters: other language packs can produce different numeric characters. No vision model or input PDF parser is involved.
+
+ReportLab embeds a subset of the system BIZ UDGothic font ([SIL OFL notice](fixtures/FONT-LICENSE.txt)). Fixtures are synthetic; regenerate them with `.venv/bin/python fixtures/make_pages.py`. Body text stays at 15 points and replies over two pages or with unsupported characters are rejected, not shrunk. Tesseract and its data use Apache 2.0; ReportLab uses BSD and Pillow uses MIT-CMU. No full fonts or language models are vendored.
+
+**Live mode has not been validated.** Only after account and budget approval, inject `FAXAND_AIAND_KEY` through a secret manager and select `--live-model ID`. Never put a key in a command argument or chat. This makes one text-only chat completion request to ai&, with no redirects or retries, a 25-second deadline and 512 completion-token cap. A timeout does not prove the request was not billed. The test server runs on loopback with a dummy credential; it cannot validate live model availability, cost or quality.
+
+### Check OCR on public Japanese fax forms
+
+Two blank, one-page A4 forms give different layout references. [Urizo’s business fax cover sheet](https://urizo.jp/knowhow/96) puts sender and recipient side by side, followed by an attachment list and reply options. [Yao City’s bulky-waste fax application](https://www.city.yao.osaka.jp/kurashi_tetsuzuki/gomi_recycle/1003102/1003135/1003137.html) mixes checkboxes, a table, measurements and printed fees. These are publisher templates, not copies of anyone’s fax. The repository links to them rather than redistributing them.
+
+After the setup above, download the two blank originals and run the optional local check:
+
+```sh
+mkdir -p scratch/forms
+curl -fLsS https://urizo.jp/sample/fax_cover_sheet_basic.pdf -o scratch/forms/cover.pdf
+curl -fLsS https://www.city.yao.osaka.jp/_res/projects/default_project/_page_/001/003/137/faxmousikomisyo.pdf -o scratch/forms/yao.pdf
+.venv/bin/python check_public_forms.py scratch/forms
+```
+
+The check verifies each PDF’s SHA-256, rasterizes it at 200 dpi and runs the same OCR as the CLI. It looks for four expected strings per form, including `枚数` (page count) on the cover and the printed digits `400` and `800` on the application. It does not send text to ai&, generate a reply, validate field associations, or claim full transcription accuracy. The default suite stays synthetic and does not fetch these forms.
 
 ## Safety and privacy boundaries
 
@@ -71,12 +105,6 @@ Real documents, phone numbers, credentials, and delivery logs do not belong in t
 
 ## Working on the project
 
-There is nothing to install or run yet. Start with the milestone above rather than a generic provider framework or production infrastructure. During this documentation-only stage, the local check is:
-
-```sh
-git diff --check
-```
-
-Implementation-specific setup, tests, and CI will be added with the first working slice, not documented ahead of their existence. See [AGENTS.md](AGENTS.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
+See [AGENTS.md](AGENTS.md) and [CONTRIBUTING.md](CONTRIBUTING.md) for checks and contribution rules.
 
 [MIT license](LICENSE).

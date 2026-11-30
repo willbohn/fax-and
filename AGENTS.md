@@ -4,9 +4,9 @@ Build human-readable fax conversations with LLMs for people and businesses in Ja
 
 ## Current state and checks
 
-This is a documentation-only foundation. No application code, dependencies, executable entrypoint, or application CI exists yet. Run `git diff --check` from the repository root for documentation changes. Do not invent run commands or claim a fax/AI round trip has been tested.
+From the repo root, follow the Linux setup in [README.md](README.md#run-the-local-prototype). Run `.venv/bin/python faxand.py fixtures/question.png` for the offline example and `.venv/bin/python -m unittest -v` for OCR, PDF and loopback HTTP checks. Use `git diff --check` for whitespace. The workflow also runs Semgrep with local rules; none of these checks authorize a live call.
 
-With the first executable slice, add its actual setup/run instructions, focused automated tests, and suitable pinned security checks. Documentation-only status is the current security-CI exception, not an exemption for future code.
+`faxand.py` owns OCR and the exact fixture comparison. `aiand.py` owns the only remote request; `paper.py` prints plain text. Do not loosen the comparison to get a degraded scan through. A general-purpose review workflow is not implemented.
 
 ## Product invariants
 
