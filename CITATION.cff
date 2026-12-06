@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+title: fax&
+message: Cite this release if you use the fax& prototype or its OCR benchmark.
+authors:
+  - given-names: Will
+    family-names: Bohn
+    orcid: https://orcid.org/0009-0006-8731-496X
+version: 0.1.0
+date-released: 2026-11-30
+license: MIT
+repository-code: https://github.com/willbohn/fax-and
+url: https://github.com/willbohn/fax-and/releases/tag/v0.1.0
+abstract: Human-readable, Japanese-first fax conversations with LLMs; a Linux CLI that reads a Japanese page with OCR and writes inspectable text, plus a sample PDF reply.
+keywords:
+  - fax
+  - OCR
+  - Japanese
+  - LLM
