@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- Citation metadata for the local prototype and its OCR benchmark.
+
 ## 0.1.0 — Local prototype
 
 - Added OCR-only inspection with automatic layout, tested on 73 blank Japanese fax forms.
