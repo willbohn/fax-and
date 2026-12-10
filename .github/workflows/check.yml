@@ -25,11 +25,25 @@ jobs:
           python -m pip install -r requirements.txt
           python -m unittest -v
           python benchmark/check_corpus.py self-test
-      - name: Semgrep CE (local rules; no upload)
+      - name: Install Opengrep
+        shell: bash
+        env:
+          OPENGREP_VERSION: v2.1.0
+          # SHA-256 of the opengrep_linux_x86 release asset for this version.
+          OPENGREP_SHA256: d6a68a84c01a3d8ee933f60847decf1b4d0fd7791a26833b32b95922baf28974
+        run: |
+          set -euo pipefail
+          install -d "$RUNNER_TEMP/opengrep"
+          curl --proto '=https' --tlsv1.2 --fail --silent --show-error --location --retry 3 \
+            --output "$RUNNER_TEMP/opengrep/opengrep" \
+            "https://github.com/opengrep/opengrep/releases/download/${OPENGREP_VERSION}/opengrep_linux_x86"
+          printf '%s  %s\n' "$OPENGREP_SHA256" "$RUNNER_TEMP/opengrep/opengrep" | sha256sum --check --strict
+          chmod 0755 "$RUNNER_TEMP/opengrep/opengrep"
+          printf '%s\n' "$RUNNER_TEMP/opengrep" >> "$GITHUB_PATH"
+      - name: Opengrep (local rules; no upload)
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
         run: |
-          python -m pip install semgrep==1.187.0
           args=()
           if [[ -n "$BASE" ]]; then args+=(--baseline-commit "$BASE"); fi
-          semgrep scan --metrics off --disable-version-check --no-trace --error --strict --config .github/semgrep.yml "${args[@]}" .
+          opengrep scan --error --strict --config .github/opengrep-rules.yml "${args[@]}" .

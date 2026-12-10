@@ -6,6 +6,10 @@
 
 - Citation metadata for the local prototype and its OCR benchmark.
 
+### Changed
+
+- Replace the Semgrep CI scan with Opengrep 2.1.0, pinned by release and checksum. Rules, pull-request baseline and failure behaviour are unchanged.
+
 ## 0.1.0 — Local prototype
 
 - Added OCR-only inspection with automatic layout, tested on 73 blank Japanese fax forms.
